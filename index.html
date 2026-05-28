@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR Studio — Generador con subida de archivos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f0f;
+      --surface: #161616;
+      --surface2: #1e1e1e;
+      --surface3: #242424;
+      --border: rgba(255,255,255,0.08);
+      --border-hover: rgba(255,255,255,0.18);
+      --text: #f0ede8;
+      --text-muted: #888;
+      --text-dim: #444;
+      --accent: #e8ff47;
+      --accent-dark: #c8de20;
+      --accent-dim: rgba(232,255,71,0.12);
+      --danger: #ff5f5f;
+      --success: #4fffb0;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --radius-xs: 6px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 3rem 1.5rem 5rem;
+    }
+
+    /* ── Header ── */
+    header { text-align: center; margin-bottom: 2.5rem; animation: fadeUp 0.5s ease both; }
+    .logo-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-family: 'DM Mono', monospace; font-size: 11px;
+      letter-spacing: 0.12em; color: var(--accent);
+      border: 1px solid rgba(232,255,71,0.2);
+      padding: 5px 14px; border-radius: 100px; margin-bottom: 1.2rem;
+    }
+    .logo-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+    h1 em { font-style: normal; color: var(--accent); }
+    .subtitle { margin-top: 0.7rem; font-size: 0.95rem; color: var(--text-muted); font-weight: 400; }
+
+    /* ── Setup banner ── */
+    #setup-banner {
+      width: 100%; max-width: 780px;
+      background: var(--accent-dim);
+      border: 1px solid rgba(232,255,71,0.2);
+      border-radius: var(--radius);
+      padding: 1.2rem 1.5rem;
+      margin-bottom: 1.5rem;
+      animation: fadeUp 0.5s ease 0.05s both;
+    }
+    #setup-banner h2 { font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 0.8rem; letter-spacing: 0.05em; }
+    .setup-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+    @media(max-width:560px){ .setup-row { grid-template-columns: 1fr; } }
+    .setup-row label { font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px; font-family: 'DM Mono', monospace; }
+    .setup-row input {
+      width: 100%; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--radius-xs); color: var(--text);
+      font-family: 'DM Mono', monospace; font-size: 13px; padding: 9px 12px; outline: none;
+      transition: border-color 0.15s;
+    }
+    .setup-row input:focus { border-color: var(--accent); }
+    .btn-save {
+      padding: 9px 18px; border-radius: var(--radius-xs); border: none;
+      background: var(--accent); color: #0f0f0f;
+      font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700;
+      cursor: pointer; white-space: nowrap; transition: background 0.15s;
+    }
+    .btn-save:hover { background: var(--accent-dark); }
+    .setup-hint { font-size: 11px; color: var(--text-dim); margin-top: 8px; font-family: 'DM Mono', monospace; }
+    .setup-hint a { color: var(--accent); text-decoration: none; }
+    .setup-hint a:hover { text-decoration: underline; }
+    #config-ok { display: none; align-items: center; gap: 8px; font-size: 12px; color: var(--success); font-family: 'DM Mono', monospace; }
+
+    /* ── Type tabs ── */
+    .type-grid {
+      display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+      margin-bottom: 2rem; animation: fadeUp 0.5s ease 0.1s both;
+    }
+    .type-btn {
+      display: flex; align-items: center; gap: 7px;
+      padding: 9px 16px; border-radius: 100px;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--text-muted); font-family: 'Syne', sans-serif;
+      font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+    }
+    .type-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .type-btn:hover { border-color: var(--border-hover); color: var(--text); }
+    .type-btn.active { background: var(--accent); color: #0f0f0f; border-color: var(--accent); }
+    .type-btn.upload-type.active { background: #fff; color: #0f0f0f; border-color: #fff; }
+
+    /* ── Main layout ── */
+    .main {
+      width: 100%; max-width: 780px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+      animation: fadeUp 0.5s ease 0.15s both;
+    }
+    @media(max-width:600px){ .main { grid-template-columns: 1fr; } }
+
+    /* ── Panel ── */
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; }
+    .panel-title { font-size: 10px; letter-spacing: 0.12em; font-family: 'DM Mono', monospace; color: var(--text-dim); text-transform: uppercase; margin-bottom: 1.2rem; }
+
+    /* ── Form ── */
+    .field { margin-bottom: 1rem; }
+    .field label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px; }
+    input[type=text], input[type=url], input[type=email], input[type=tel], textarea, select {
+      width: 100%; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--radius-xs); color: var(--text);
+      font-family: 'DM Mono', monospace; font-size: 13px; padding: 10px 12px; outline: none;
+      transition: border-color 0.15s;
+    }
+    input[type=text]:focus, input[type=url]:focus, input[type=email]:focus,
+    input[type=tel]:focus, textarea:focus, select:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 80px; }
+    select { appearance: none; cursor: pointer; }
+
+    /* ── Drop zone ── */
+    .dropzone {
+      border: 1.5px dashed var(--border-hover);
+      border-radius: var(--radius-sm);
+      padding: 2rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s;
+      background: var(--surface2);
+      position: relative;
+    }
+    .dropzone:hover, .dropzone.drag-over { border-color: var(--accent); background: var(--accent-dim); }
+    .dropzone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .drop-icon { font-size: 2rem; margin-bottom: 8px; }
+    .drop-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+    .drop-sub { font-size: 12px; color: var(--text-muted); }
+    .drop-sub span { color: var(--accent); }
+
+    /* ── Upload progress ── */
+    .upload-status { margin-top: 1rem; display: none; }
+    .upload-file-name { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .progress-bar { height: 3px; background: var(--surface3); border-radius: 2px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.2s ease; border-radius: 2px; }
+    .upload-msg { font-size: 12px; font-family: 'DM Mono', monospace; margin-top: 6px; }
+    .upload-msg.success { color: var(--success); }
+    .upload-msg.error { color: var(--danger); }
+    .upload-msg.loading { color: var(--text-muted); }
+
+    /* Preview */
+    .file-preview { margin-top: 10px; display: none; }
+    .file-preview img { max-width: 100%; max-height: 120px; border-radius: var(--radius-xs); object-fit: cover; border: 1px solid var(--border); }
+    .file-preview .preview-pdf { background: var(--surface3); border-radius: var(--radius-xs); padding: 12px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-muted); border: 1px solid var(--border); }
+    .file-preview .preview-pdf svg { width: 24px; height: 24px; stroke: var(--accent); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .file-preview .preview-video { background: var(--surface3); border-radius: var(--radius-xs); padding: 12px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-muted); border: 1px solid var(--border); }
+    .file-preview .preview-video svg { width: 24px; height: 24px; stroke: var(--accent); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+    /* ── Options ── */
+    .opt-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 1rem; }
+    .opt-group label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+    .pill-group { display: flex; gap: 4px; flex-wrap: wrap; }
+    .pill {
+      padding: 5px 11px; border-radius: 100px;
+      border: 1px solid var(--border); background: transparent;
+      color: var(--text-muted); font-family: 'Syne', sans-serif;
+      font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.12s;
+    }
+    .pill:hover { border-color: var(--border-hover); color: var(--text); }
+    .pill.active { background: var(--accent); color: #0f0f0f; border-color: var(--accent); }
+
+    .color-row { display: flex; gap: 12px; align-items: center; }
+    .color-item { display: flex; align-items: center; gap: 8px; }
+    .color-item input[type=color] {
+      width: 32px; height: 32px; border-radius: 6px;
+      border: 1px solid var(--border); padding: 2px;
+      background: var(--surface2); cursor: pointer;
+    }
+    .color-item span { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-muted); }
+
+    /* ── Buttons ── */
+    .btn-generate {
+      width: 100%; padding: 13px; border-radius: var(--radius-xs); border: none;
+      background: var(--accent); color: #0f0f0f;
+      font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700;
+      cursor: pointer; transition: all 0.15s; letter-spacing: -0.01em;
+    }
+    .btn-generate:hover { background: var(--accent-dark); transform: translateY(-1px); }
+    .btn-generate:active { transform: translateY(0); }
+    .btn-generate:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    /* ── QR Output ── */
+    .qr-panel { display: flex; flex-direction: column; }
+    .qr-box {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      background: var(--surface2); border-radius: var(--radius-sm);
+      min-height: 220px; margin-bottom: 1rem;
+      position: relative; overflow: hidden;
+    }
+    .qr-box.has-qr { background: #fff; }
+    .qr-placeholder { text-align: center; color: var(--text-dim); }
+    .qr-placeholder svg { width: 44px; height: 44px; stroke: currentColor; fill: none; stroke-width: 1.2; margin-bottom: 8px; opacity: 0.5; }
+    .qr-placeholder p { font-size: 13px; }
+    #qr-canvas { display: none; border-radius: 3px; }
+    #qr-render-div { display: none; }
+
+    .scan-line { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); animation: scan 1.8s ease-in-out infinite; opacity: 0.8; display: none; }
+    .qr-box.scanning .scan-line { display: block; }
+    .qr-box.scanning .qr-placeholder { opacity: 0.3; }
+    @keyframes scan { 0%{top:10%} 50%{top:85%} 100%{top:10%} }
+
+    .qr-info { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-dim); text-align: center; margin-bottom: 1rem; display: none; }
+    .qr-info span { color: var(--accent); }
+
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn-secondary {
+      padding: 10px 8px; border-radius: var(--radius-xs);
+      border: 1px solid var(--border); background: transparent;
+      color: var(--text-muted); font-family: 'Syne', sans-serif;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: all 0.12s; display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-secondary svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .btn-secondary:hover { border-color: var(--border-hover); color: var(--text); background: var(--surface2); }
+
+    /* Error */
+    .error-msg { font-size: 12px; color: var(--danger); margin-bottom: 8px; display: none; font-family: 'DM Mono', monospace; }
+
+    /* ── Animations ── */
+    @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes flashBorder { 0%{box-shadow:0 0 0 0 rgba(232,255,71,0.4)} 100%{box-shadow:none} }
+    .qr-box.flash { animation: flashBorder 0.6s ease; }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo-pill"><div class="logo-dot"></div> QR STUDIO</div>
+  <h1>Sube archivos,<br>genera tu <em>QR</em></h1>
+  <p class="subtitle">Imágenes, PDFs, vídeos y más — subidos a Cloudinary automáticamente</p>
+</header>
+
+<!-- Cloudinary setup banner -->
+<div id="setup-banner">
+  <h2>⚙ CONFIGURACIÓN DE CLOUDINARY</h2>
+  <div class="setup-row">
+    <div>
+      <label for="cloud-name">Cloud Name</label>
+      <input type="text" id="cloud-name" placeholder="mi-cloud-name" autocomplete="off" />
+    </div>
+    <div>
+      <label for="upload-preset">Upload Preset (unsigned)</label>
+      <input type="text" id="upload-preset" placeholder="mi_preset_unsigned" autocomplete="off" />
+    </div>
+    <button class="btn-save" onclick="saveConfig()">Guardar</button>
+  </div>
+  <p class="setup-hint">
+    ¿No tienes cuenta? <a href="https://cloudinary.com/users/register_free" target="_blank">Regístrate gratis en Cloudinary</a> →
+    luego ve a Settings → Upload → Add upload preset → Mode: Unsigned.
+  </p>
+  <div id="config-ok">✓ Configuración guardada — listo para subir archivos</div>
+</div>
+
+<!-- Type selector -->
+<div class="type-grid" id="type-grid">
+  <button class="type-btn upload-type active" data-type="image" onclick="setType(this)">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+    Imagen
+  </button>
+  <button class="type-btn upload-type" data-type="pdf" onclick="setType(this)">
+    <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>
+    PDF
+  </button>
+  <button class="type-btn upload-type" data-type="video" onclick="setType(this)">
+    <svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+    Vídeo
+  </button>
+  <button class="type-btn" data-type="url" onclick="setType(this)">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>
+    URL / Web
+  </button>
+  <button class="type-btn" data-type="wifi" onclick="setType(this)">
+    <svg viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+    Wi-Fi
+  </button>
+  <button class="type-btn" data-type="contact" onclick="setType(this)">
+    <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    Contacto
+  </button>
+  <button class="type-btn" data-type="text" onclick="setType(this)">
+    <svg viewBox="0 0 24 24"><line x1="17" y1="10" x2="3" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="14" x2="3" y2="14"/><line x1="17" y1="18" x2="3" y2="18"/></svg>
+    Texto
+  </button>
+</div>
+
+<!-- Main -->
+<div class="main">
+  <!-- Left: input panel -->
+  <div class="panel">
+    <div class="panel-title">// entrada</div>
+    <div id="dynamic-fields"></div>
+    <p class="error-msg" id="error-msg"></p>
+
+    <div class="opt-row">
+      <div class="opt-group">
+        <label>Tamaño QR</label>
+        <div class="pill-group">
+          <button class="pill active" onclick="setPill(this,'size',160)">S</button>
+          <button class="pill" onclick="setPill(this,'size',220)">M</button>
+          <button class="pill" onclick="setPill(this,'size',300)">L</button>
+          <button class="pill" onclick="setPill(this,'size',400)">XL</button>
+        </div>
+      </div>
+      <div class="opt-group">
+        <label>Corrección</label>
+        <div class="pill-group">
+          <button class="pill active" onclick="setPill(this,'ec','L')">L</button>
+          <button class="pill" onclick="setPill(this,'ec','M')">M</button>
+          <button class="pill" onclick="setPill(this,'ec','Q')">Q</button>
+          <button class="pill" onclick="setPill(this,'ec','H')">H</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Colores del QR</label>
+      <div class="color-row">
+        <div class="color-item">
+          <input type="color" id="dark-color" value="#000000" oninput="document.getElementById('dark-hex').textContent=this.value"/>
+          <span id="dark-hex">#000000</span>
+        </div>
+        <div class="color-item">
+          <input type="color" id="light-color" value="#ffffff" oninput="document.getElementById('light-hex').textContent=this.value"/>
+          <span id="light-hex">#ffffff</span>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-generate" id="btn-gen" onclick="generateQR()">Generar QR →</button>
+  </div>
+
+  <!-- Right: QR output -->
+  <div class="panel qr-panel">
+    <div class="panel-title">// resultado</div>
+    <div class="qr-box" id="qr-box">
+      <div class="scan-line"></div>
+      <div class="qr-placeholder" id="qr-placeholder">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="5" y="5" width="3" height="3"/><rect x="16" y="5" width="3" height="3"/><rect x="5" y="16" width="3" height="3"/><line x1="14" y1="14" x2="17" y2="14"/><line x1="17" y1="14" x2="17" y2="17"/><line x1="14" y1="17" x2="17" y2="17"/><line x1="17" y1="17" x2="17" y2="21"/><line x1="17" y1="21" x2="21" y2="21"/><line x1="14" y1="21" x2="14" y2="17"/></svg>
+        <p>Tu QR aparecerá aquí</p>
+      </div>
+      <canvas id="qr-canvas"></canvas>
+      <div id="qr-render-div"></div>
+    </div>
+
+    <div class="qr-info" id="qr-info">
+      Tipo: <span id="info-type">—</span> · <span id="info-size">—</span>px
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="downloadPNG()">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        PNG
+      </button>
+      <button class="btn-secondary" onclick="downloadSVG()">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        SVG
+      </button>
+      <button class="btn-secondary" onclick="copyImage()">
+        <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        Copiar
+      </button>
+      <button class="btn-secondary" onclick="resetAll()">
+        <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.95"/></svg>
+        Reset
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── State ── */
+const cfg = { size: 160, ec: 'L', type: 'image' };
+let uploadedUrl = '';
+let cloudName = localStorage.getItem('cld_name') || '';
+let uploadPreset = localStorage.getItem('cld_preset') || '';
+
+/* ── Init config ── */
+if (cloudName && uploadPreset) {
+  document.getElementById('cloud-name').value = cloudName;
+  document.getElementById('upload-preset').value = uploadPreset;
+  showConfigOk();
+}
+
+function saveConfig() {
+  cloudName = document.getElementById('cloud-name').value.trim();
+  uploadPreset = document.getElementById('upload-preset').value.trim();
+  if (!cloudName || !uploadPreset) { alert('Introduce los dos valores.'); return; }
+  localStorage.setItem('cld_name', cloudName);
+  localStorage.setItem('cld_preset', uploadPreset);
+  showConfigOk();
+}
+
+function showConfigOk() {
+  document.querySelector('.setup-row').style.display = 'none';
+  document.querySelector('.setup-hint').style.display = 'none';
+  document.getElementById('config-ok').style.display = 'flex';
+}
+
+/* ── Type switching ── */
+const uploadTypes = ['image', 'pdf', 'video'];
+const ACCEPT = { image: 'image/*', pdf: 'application/pdf', video: 'video/*' };
+const typeLabels = { image:'Imagen', pdf:'PDF', video:'Vídeo', url:'URL', wifi:'Wi-Fi', contact:'Contacto', text:'Texto' };
+
+function setType(btn) {
+  document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  cfg.type = btn.dataset.type;
+  uploadedUrl = '';
+  buildFields(cfg.type);
+  clearQR();
+}
+
+/* ── Field builder ── */
+function buildFields(type) {
+  const c = document.getElementById('dynamic-fields');
+  c.innerHTML = '';
+
+  if (uploadTypes.includes(type)) {
+    // Drop zone
+    const wrap = document.createElement('div');
+    wrap.className = 'field';
+    wrap.innerHTML = `
+      <label>Selecciona o arrastra tu archivo</label>
+      <div class="dropzone" id="dropzone">
+        <input type="file" id="file-input" accept="${ACCEPT[type]}" />
+        <div class="drop-icon">${type==='image'?'🖼️':type==='pdf'?'📄':'🎬'}</div>
+        <div class="drop-title">Arrastra aquí o haz clic</div>
+        <div class="drop-sub">Acepta <span>${type==='image'?'JPG, PNG, GIF, WebP':type==='pdf'?'PDF':'MP4, MOV, AVI, WebM'}</span></div>
+      </div>
+      <div class="upload-status" id="upload-status">
+        <div class="upload-file-name" id="upload-fname"></div>
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+        <div class="upload-msg loading" id="upload-msg">Subiendo...</div>
+      </div>
+      <div class="file-preview" id="file-preview"></div>
+    `;
+    c.appendChild(wrap);
+
+    // Events
+    const input = document.getElementById('file-input');
+    const dz = document.getElementById('dropzone');
+    input.addEventListener('change', () => { if (input.files[0]) handleFile(input.files[0]); });
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault(); dz.classList.remove('drag-over');
+      if (e.dataTransfer.files[0]) { input.files = e.dataTransfer.files; handleFile(e.dataTransfer.files[0]); }
+    });
+    return;
+  }
+
+  // Non-upload types
+  const urlField = (id, label, ph) => field(id, label, 'url', ph, true);
+  const textField = (id, label, ph) => field(id, label, 'text', ph);
+  const taField = (id, label, ph) => fieldTA(id, label, ph, true);
+  const selField = (id, label, opts) => fieldSel(id, label, opts);
+
+  if (type === 'url') { c.appendChild(urlField('f-url','URL del sitio web','https://ejemplo.com')); }
+  else if (type === 'text') { c.appendChild(taField('f-text','Texto libre','Escribe aquí...')); }
+  else if (type === 'wifi') {
+    c.appendChild(textField('f-ssid','Nombre de red (SSID)','MiRed')); c.innerHTML += '';
+    c.appendChild(textField('f-pass','Contraseña',''));
+    c.appendChild(selField('f-enc','Cifrado',['WPA/WPA2','WEP','Sin contraseña']));
+  }
+  else if (type === 'contact') {
+    ['f-name,Nombre completo,Juan García', 'f-phone,Teléfono,+34 600 000 000',
+     'f-cemail,Email,juan@empresa.com', 'f-org,Empresa,Empresa S.L.', 'f-cweb,Web,https://empresa.com']
+    .forEach(s => { const [id,lbl,ph] = s.split(','); c.appendChild(field(id,lbl,'text',ph)); });
+  }
+}
+
+function field(id, lbl, type, ph, req) {
+  const d = document.createElement('div'); d.className='field';
+  d.innerHTML = `<label>${lbl}${req?' *':''}</label><input type="${type}" id="${id}" placeholder="${ph||''}" ${req?'data-required':''} />`;
+  return d;
+}
+function fieldTA(id, lbl, ph, req) {
+  const d = document.createElement('div'); d.className='field';
+  d.innerHTML = `<label>${lbl}${req?' *':''}</label><textarea id="${id}" placeholder="${ph||''}" ${req?'data-required':''}></textarea>`;
+  return d;
+}
+function fieldSel(id, lbl, opts) {
+  const d = document.createElement('div'); d.className='field';
+  d.innerHTML = `<label>${lbl}</label><select id="${id}">${opts.map(o=>`<option>${o}</option>`).join('')}</select>`;
+  return d;
+}
+
+/* ── File upload to Cloudinary ── */
+function handleFile(file) {
+  if (!cloudName || !uploadPreset) {
+    showErr('Primero guarda tu Cloud Name y Upload Preset de Cloudinary.');
+    return;
+  }
+
+  const status = document.getElementById('upload-status');
+  const fname = document.getElementById('upload-fname');
+  const fill = document.getElementById('progress-fill');
+  const msg = document.getElementById('upload-msg');
+  const preview = document.getElementById('file-preview');
+
+  status.style.display = 'block';
+  fname.textContent = file.name;
+  fill.style.width = '0%';
+  msg.className = 'upload-msg loading';
+  msg.textContent = 'Subiendo archivo...';
+  preview.style.display = 'none';
+  preview.innerHTML = '';
+  uploadedUrl = '';
+
+  document.getElementById('btn-gen').disabled = true;
+
+  const resourceType = cfg.type === 'video' ? 'video' : cfg.type === 'pdf' ? 'raw' : 'image';
+  const url = `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`;
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('upload_preset', uploadPreset);
+
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', url);
+
+  xhr.upload.addEventListener('progress', e => {
+    if (e.lengthComputable) {
+      const pct = Math.round((e.loaded / e.total) * 100);
+      fill.style.width = pct + '%';
+      msg.textContent = `Subiendo... ${pct}%`;
+    }
+  });
+
+  xhr.addEventListener('load', () => {
+    if (xhr.status === 200) {
+      const res = JSON.parse(xhr.responseText);
+      uploadedUrl = res.secure_url;
+      fill.style.width = '100%';
+      msg.className = 'upload-msg success';
+      msg.textContent = '✓ Archivo subido correctamente';
+      document.getElementById('btn-gen').disabled = false;
+
+      // Show preview
+      preview.style.display = 'block';
+      if (cfg.type === 'image') {
+        preview.innerHTML = `<img src="${uploadedUrl}" alt="preview" />`;
+      } else if (cfg.type === 'pdf') {
+        preview.innerHTML = `<div class="preview-pdf"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>${file.name}</span></div>`;
+      } else {
+        preview.innerHTML = `<div class="preview-video"><svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span>${file.name}</span></div>`;
+      }
+    } else {
+      msg.className = 'upload-msg error';
+      try {
+        const err = JSON.parse(xhr.responseText);
+        msg.textContent = '✗ Error: ' + (err.error?.message || 'Fallo al subir');
+      } catch { msg.textContent = '✗ Error al subir el archivo'; }
+      document.getElementById('btn-gen').disabled = false;
+    }
+  });
+
+  xhr.addEventListener('error', () => {
+    msg.className = 'upload-msg error';
+    msg.textContent = '✗ Error de conexión';
+    document.getElementById('btn-gen').disabled = false;
+  });
+
+  xhr.send(formData);
+}
+
+/* ── QR text builder ── */
+function buildQRText() {
+  if (uploadTypes.includes(cfg.type)) return uploadedUrl;
+  const v = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+  switch(cfg.type) {
+    case 'url': return v('f-url');
+    case 'text': return v('f-text');
+    case 'wifi': {
+      const ssid = v('f-ssid'); if (!ssid) return '';
+      const encEl = document.getElementById('f-enc');
+      const enc = encEl ? encEl.value : 'WPA/WPA2';
+      const code = enc==='WEP'?'WEP':enc==='Sin contraseña'?'nopass':'WPA';
+      return `WIFI:T:${code};S:${ssid};P:${v('f-pass')};;`;
+    }
+    case 'contact': {
+      const name = v('f-name'); if (!name) return '';
+      return `BEGIN:VCARD\nVERSION:3.0\nFN:${name}\nTEL:${v('f-phone')}\nEMAIL:${v('f-cemail')}\nORG:${v('f-org')}\nURL:${v('f-cweb')}\nEND:VCARD`;
+    }
+  }
+  return '';
+}
+
+/* ── Validate ── */
+function validate() {
+  if (uploadTypes.includes(cfg.type)) {
+    if (!uploadedUrl) { showErr('Sube un archivo primero.'); return false; }
+    return true;
+  }
+  let ok = true;
+  document.querySelectorAll('[data-required]').forEach(el => { if (!el.value.trim()) ok = false; });
+  if (!ok) { showErr('Completa los campos obligatorios (*)'); return false; }
+  return true;
+}
+
+function showErr(msg) {
+  const el = document.getElementById('error-msg');
+  el.textContent = '⚠ ' + msg;
+  el.style.display = 'block';
+}
+
+/* ── Generate QR ── */
+function generateQR() {
+  document.getElementById('error-msg').style.display = 'none';
+  if (!validate()) return;
+  const text = buildQRText();
+  if (!text) { showErr('Nada que codificar.'); return; }
+
+  const qrBox = document.getElementById('qr-box');
+  qrBox.classList.add('scanning');
+  setTimeout(() => {
+    qrBox.classList.remove('scanning');
+    renderQR(text);
+  }, 500);
+}
+
+function renderQR(text) {
+  const ecMap = {L:QRCode.CorrectLevel.L,M:QRCode.CorrectLevel.M,Q:QRCode.CorrectLevel.Q,H:QRCode.CorrectLevel.H};
+  const canvas = document.getElementById('qr-canvas');
+  const placeholder = document.getElementById('qr-placeholder');
+  const qrBox = document.getElementById('qr-box');
+  const renderDiv = document.getElementById('qr-render-div');
+  renderDiv.innerHTML = '';
+
+  try {
+    new QRCode(renderDiv, {
+      text, width: cfg.size, height: cfg.size,
+      colorDark: document.getElementById('dark-color').value,
+      colorLight: document.getElementById('light-color').value,
+      correctLevel: ecMap[cfg.ec]
+    });
+    setTimeout(() => {
+      const img = renderDiv.querySelector('img');
+      if (!img) return;
+      canvas.width = cfg.size; canvas.height = cfg.size;
+      const ctx = canvas.getContext('2d');
+      const image = new Image();
+      image.onload = () => {
+        ctx.drawImage(image, 0, 0);
+        canvas.style.display = 'block';
+        placeholder.style.display = 'none';
+        qrBox.classList.add('has-qr', 'flash');
+        setTimeout(() => qrBox.classList.remove('flash'), 700);
+        document.getElementById('info-type').textContent = typeLabels[cfg.type] || cfg.type;
+        document.getElementById('info-size').textContent = cfg.size + 'px';
+        document.getElementById('qr-info').style.display = 'block';
+      };
+      image.src = img.src;
+    }, 80);
+  } catch(e) {
+    showErr('Contenido demasiado largo. Prueba nivel de corrección L.');
+  }
+}
+
+/* ── Options ── */
+function setPill(btn, key, val) {
+  btn.closest('.pill-group').querySelectorAll('.pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  cfg[key] = val;
+}
+
+/* ── Download / Copy ── */
+function downloadPNG() {
+  const c = document.getElementById('qr-canvas');
+  if (c.style.display==='none') return;
+  const a = document.createElement('a'); a.download='qr.png'; a.href=c.toDataURL('image/png'); a.click();
+}
+function downloadSVG() {
+  const c = document.getElementById('qr-canvas');
+  if (c.style.display==='none') return;
+  const data = c.toDataURL('image/png');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${cfg.size}" height="${cfg.size}"><image href="${data}" width="${cfg.size}" height="${cfg.size}"/></svg>`;
+  const blob = new Blob([svg], {type:'image/svg+xml'});
+  const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='qr.svg'; a.click();
+}
+function copyImage() {
+  const c = document.getElementById('qr-canvas');
+  if (c.style.display==='none') return;
+  c.toBlob(blob => {
+    navigator.clipboard.write([new ClipboardItem({'image/png':blob})]).then(() => {
+      const btn = document.querySelectorAll('.btn-secondary')[2];
+      const orig = btn.innerHTML;
+      btn.innerHTML = '<svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><polyline points="20 6 9 17 4 12"/></svg> Copiado';
+      setTimeout(() => btn.innerHTML = orig, 1500);
+    }).catch(() => alert('Tu navegador no permite copiar imágenes al portapapeles.'));
+  });
+}
+
+/* ── Reset ── */
+function clearQR() {
+  const c = document.getElementById('qr-canvas');
+  c.style.display = 'none';
+  document.getElementById('qr-placeholder').style.display = 'block';
+  document.getElementById('qr-box').classList.remove('has-qr','flash','scanning');
+  document.getElementById('qr-info').style.display = 'none';
+  document.getElementById('error-msg').style.display = 'none';
+}
+function resetAll() {
+  uploadedUrl = '';
+  clearQR();
+  buildFields(cfg.type);
+}
+
+/* ── Init ── */
+buildFields('image');
+</script>
+</body>
+</html>
